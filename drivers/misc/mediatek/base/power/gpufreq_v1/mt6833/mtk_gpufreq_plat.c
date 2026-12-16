@@ -657,6 +657,7 @@ unsigned int mt_gpufreq_target(unsigned int request_idx,
 	mutex_unlock(&mt_gpufreq_lock);
 	return 0;
 }
+EXPORT_SYMBOL(mt_gpufreq_target);
 
 void mt_gpufreq_set_timestamp(void)
 {
@@ -670,6 +671,7 @@ void mt_gpufreq_set_timestamp(void)
 	 */
 	writel(0x00000003, g_mfg_base + 0x130);
 }
+EXPORT_SYMBOL(mt_gpufreq_set_timestamp);
 
 void mt_gpufreq_set_gpm(void)
 {
@@ -692,6 +694,7 @@ void mt_gpufreq_set_gpm(void)
 	writel(0x20700317, g_mfg_base + 0xf60);
 #endif
 }
+EXPORT_SYMBOL(mt_gpufreq_set_gpm);
 
 void mt_gpufreq_check_bus_idle(void)
 {
@@ -711,6 +714,7 @@ void mt_gpufreq_check_bus_idle(void)
 		val = readl(g_mfg_base + 0x178);
 	} while ((val & 0x4) != 0x4);
 }
+EXPORT_SYMBOL(mt_gpufreq_check_bus_idle);
 
 static void mt_gpufreq_external_cg_control(void)
 {
@@ -1081,6 +1085,7 @@ void mt_gpufreq_power_control(enum mt_power_state power, enum mt_cg_state cg,
 
 	mutex_unlock(&mt_gpufreq_lock);
 }
+EXPORT_SYMBOL(mt_gpufreq_power_control);
 
 // DEPRECATED: there is no needed for PTPOD calibration in normal temperature
 void mt_gpufreq_enable_by_ptpod(void)
@@ -1344,6 +1349,7 @@ unsigned int mt_gpufreq_get_dvfs_table_num(void)
 
 	return g_segment_min_opp_idx - g_segment_max_opp_idx + 1;
 }
+EXPORT_SYMBOL(mt_gpufreq_get_dvfs_table_num);
 
 /* API : get real OPP table index number */
 unsigned int mt_gpufreq_get_real_dvfs_table_num(void)
@@ -1360,6 +1366,7 @@ unsigned int mt_gpufreq_get_freq_by_idx(unsigned int idx)
 	else
 		return 0;
 }
+EXPORT_SYMBOL(mt_gpufreq_get_freq_by_idx);
 
 /* API : get frequency via OPP table real index */
 unsigned int mt_gpufreq_get_freq_by_real_idx(unsigned int idx)

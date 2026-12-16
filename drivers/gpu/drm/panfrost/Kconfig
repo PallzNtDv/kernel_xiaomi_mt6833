@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0
+
+config DRM_PANFROST
+	tristate "Panfrost (DRM support for ARM Mali Midgard/Bifrost/Valhall GPUs)"
+	depends on DRM
+	depends on ARM || ARM64 || (COMPILE_TEST && !GENERIC_ATOMIC64)
+	depends on MMU
+	help
+	  DRM driver for ARM Mali Midgard (T6xx, T7xx, T8xx), Bifrost (G3x,
+	  G5x, G7x) and Valhall JM (G57) GPUs.
+
+	  Backport do Linux 5.4.302 para o 4.19 do MT6833 (xiaomi-thunder),
+	  com o drm_sched do 5.4 embutido (gpu-sched.ko), o helper shmem e o
+	  io-pgtable ARM_MALI_LPAE proprios, e a lista de hardware da G57 do
+	  Linux 6.12. A energia da GPU vem do gpufreq da MediaTek.
