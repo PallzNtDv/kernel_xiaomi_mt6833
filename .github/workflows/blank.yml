@@ -1,0 +1,200 @@
+name: Build Kernel 4.14
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: 'Target Defconfig File Name'
+        required: true
+        default: 'camellia_full_defconfig'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Maximize Build Space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 8192
+          temp-reserve-mb: 2048
+          swap-size-mb: 8192
+          remove-dotnet: "true"
+          remove-android: "true"
+          remove-haskell: "true"
+          remove-codeql: "true"
+          remove-docker-images: "true"
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Send Telegram Build Started
+        uses: appleboy/telegram-action@master
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_TOKEN }}
+          message: |
+            🚀 **BUILD KERNEL DIMULAI!**
+            🔹 Github Repo: ${{ github.repository }}
+            🔹 Toolchain: Neutron-Clang
+            🔹 Defconfig: ${{ inputs.defconfig }}
+            🔹 Run Number: ${{ github.run_number }}
+            Mohon tunggu...
+
+      - name: Setup Environment & Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev bison flex libssl-dev bc git wget curl zip dos2unix
+          echo "ZIP_NAME=PallzKernel-Camellia-$(date +%Y%m%d_%H%M).zip" >> $GITHUB_ENV
+
+      - name: Download Neutron-Clang Toolchain
+        run: |
+          mkdir -p toolchain/clang
+          cd toolchain/clang
+          wget https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst
+          tar -xf neutron-clang-06092026.tar.zst
+          rm -rf neutron-clang-06092026.tar.zst
+
+      - name: Setup GCC Toolchain
+        run: |
+          cd toolchain
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git gcc64
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git gcc32
+
+      - name: Compile Kernel
+        run: |
+          cd $GITHUB_WORKSPACE
+          ls
+          
+          export KBUILD_BUILD_USER="root"
+          export KBUILD_BUILD_HOST="root"
+          export PATH="$GITHUB_WORKSPACE/toolchain/clang/bin:$GITHUB_WORKSPACE/toolchain/gcc64/bin:$GITHUB_WORKSPACE/toolchain/gcc32/bin:$PATH"
+          export HOSTCC=/usr/bin/gcc
+          export HOSTCXX=/usr/bin/g++
+          export HOSTLD=/usr/bin/ld
+          export HOSTAR=/usr/bin/ar
+          
+          make O=out ARCH=arm64 ${{ inputs.defconfig }}
+          
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            CROSS_COMPILE_ARM32=arm-linux-androideabi- \
+            LD=ld.lld
+
+      - name: Package Kernel (AnyKernel3)
+        run: |
+          git clone https://github.com/osm0sis/AnyKernel3 -b master anykernel
+          rm -rf anykernel/.git anykernel/README.md
+          
+          cat << 'EOF_AK3' > anykernel/anykernel.sh
+          # osm0sis @ xda-developers
+          properties() { '
+          kernel.string=Pallz Kernel for Xiaomi Camellia
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=camellia
+          device.name2=camellian
+          supported.versions=
+          supported.patchlevels=
+          '; }
+
+          boot_attributes() {
+          set_perm_recursive 0 0 755 644 $RAMDISK/*;
+          set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+          } # end attributes
+
+          block=auto;
+          is_slot_device=auto;
+          ramdisk_compression=auto;
+          patch_vbmeta_flag=auto;
+
+          . tools/ak3-core.sh;
+
+          ui_print "==================================================";
+          ui_print "            PallzKernel Camellia/n                ";
+          ui_print "               Linux 4.14.357                     ";
+          ui_print "==================================================";
+          ui_print "                 Kernel Feature:                  ";
+          ui_print " BBG Bore-7.0.0 MGLRU Adios-3.3.0 BBRv3 ReKernel  ";
+          ui_print " BakaSU Painfrost-driver reflex-0.4.0 SuSFS-2.4.0 ";
+          ui_print " DroidSpaces le9uo re-swappiness                  ";
+          ui_print "==================================================";
+          ui_print "                 Credit/Thx to                    ";
+          ui_print "   RanggaWbp @alphaz03 camellian-devs Addster09   ";
+          ui_print "                     rwxrx-rx                     ";
+          ui_print "==================================================";
+
+          sleep 2;
+
+          split_boot;
+          flash_boot;
+          flash_dtbo;
+          EOF_AK3
+          
+          if [ -f "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image.gz-dtb" ]; then
+            cp $GITHUB_WORKSPACE/out/arch/arm64/boot/Image.gz-dtb anykernel/
+          elif [ -f "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image.gz" ]; then
+            cp $GITHUB_WORKSPACE/out/arch/arm64/boot/Image.gz anykernel/
+          else
+            cp $GITHUB_WORKSPACE/out/arch/arm64/boot/Image anykernel/
+          fi
+          
+          cd anykernel
+          zip -r9 ../${{ env.ZIP_NAME }} *
+
+      - name: Generate Changelog
+        id: changelog
+        run: |
+          cd $GITHUB_WORKSPACE
+          git log -5 --pretty=format:"- %s (%an)" > changelog.txt
+          echo "" >> changelog.txt 
+          
+          {
+            echo "GENERATED_CHANGELOG<<EOF"
+            echo "🔹 **Kernel Version:** 4.14.357"
+            echo "🔹 **Toolchain:** Neutron-Clang"
+            echo "🔹 **Latest Commits:**"
+            cat changelog.txt
+            echo "EOF"
+          } >> $GITHUB_ENV
+
+      - name: Create GitHub Release
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v4.14-camellia-kernel-${{ github.run_number }}
+          name: "Pallz Kernel Build #${{ github.run_number }}"
+          body: ${{ env.GENERATED_CHANGELOG }}
+          files: ${{ env.ZIP_NAME }}
+
+      - name: Send Telegram Build Success
+        if: success()
+        uses: appleboy/telegram-action@master
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_TOKEN }}
+          document: ${{ env.ZIP_NAME }}
+          caption: |
+            ✅ **BUILD KERNEL BERHASIL!**
+            
+            ${{ env.GENERATED_CHANGELOG }}
+
+      - name: Send Telegram Build Failed
+        if: failure()
+        uses: appleboy/telegram-action@master
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_TOKEN }}
+          message: |
+            ❌ **BUILD KERNEL GAGAL!**
+            Silakan cek log GitHub Actions.
