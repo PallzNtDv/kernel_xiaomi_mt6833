@@ -3717,7 +3717,8 @@ static int
 __perform_reclaim(gfp_t gfp_mask, unsigned int order,
 					const struct alloc_context *ac)
 {
-	struct reclaim_state reclaim_state;
+	/* mm_walk_args is read by evict_pages(); must start NULL, not stack garbage */
+	struct reclaim_state reclaim_state = { 0 };
 	int progress;
 	unsigned int noreclaim_flag;
 	unsigned long pflags;
@@ -6252,6 +6253,16 @@ static void __paginginit free_area_init_core(struct pglist_data *pgdat)
 	pgdat_page_ext_init(pgdat);
 	spin_lock_init(&pgdat->lru_lock);
 	lruvec_init(node_lruvec(pgdat));
+#ifdef CONFIG_MEMCG
+	/*
+	 * lruvec_init() zeroed it, and mem_cgroup_lruvec() only fills it in
+	 * when it is handed this node's own lruvec. Establish it up front so
+	 * lruvec_pgdat() is never NULL for node_lruvec(), which MGLRU calls
+	 * from reclaim paths.
+	 */
+	node_lruvec(pgdat)->pgdat = pgdat;
+#endif
+	lru_gen_init_state(NULL, node_lruvec(pgdat));
 
 	pgdat->per_cpu_nodestats = &boot_nodestats;
 
@@ -6972,6 +6983,8 @@ void __init mem_init_print_info(const char *str)
 		totalhigh_pages << (PAGE_SHIFT - 10),
 #endif
 		str ? ", " : "", str ? str : "");
+
+	printk(KERN_INFO "le9 Unofficial (le9uo) working set protection 1.15 by Masahito Suzuki (forked from hakavlad's original le9 patch)\n");
 }
 
 /**

@@ -1032,7 +1032,10 @@ static int exec_mmap(struct mm_struct *mm)
 	task_lock(tsk);
 
 	local_irq_disable();
+	/* the new mm was never forked, so it is not on any MGLRU list yet */
+	lru_gen_add_mm(mm);
 	active_mm = tsk->active_mm;
+	lru_gen_switch_mm(active_mm, mm);
 	tsk->active_mm = mm;
 	tsk->mm = mm;
 	/*
