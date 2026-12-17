@@ -80,6 +80,14 @@ config MQ_IOSCHED_KYBER
 	  synchronous writes, it will self-tune queue depths to achieve that
 	  goal.
 
+config IOSCHED_ADIOS
+	tristate "ADIOS I/O scheduler"
+	default y
+	---help---
+	  The ADIOS I/O scheduler is an adaptive deadline scheduler
+	  that predicts latency from request size and history,
+	  and dispatches based on per-type deadlines and batch limits.
+
 config IOSCHED_BFQ
 	tristate "BFQ I/O scheduler"
 	default n

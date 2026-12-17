@@ -45,6 +45,10 @@
 
 #include <mt-plat/perf_tracker.h>
 
+#ifdef CONFIG_SCHED_BORE
+#include <linux/sched/bore.h>
+#endif
+
 #define CREATE_TRACE_POINTS
 #include <trace/events/sched.h>
 #include "walt.h"
@@ -3269,6 +3273,10 @@ try_to_wake_up(struct task_struct *p, unsigned int state, int wake_flags,
 	/* We're going to change ->state: */
 	success = 1;
 	cpu = task_cpu(p);
+
+#ifdef CONFIG_SCHED_BORE
+	bore_fork(p, current);
+#endif
 
 	/*
 	 * Ensure we load p->on_rq _after_ p->state, otherwise it would
