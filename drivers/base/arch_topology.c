@@ -45,6 +45,7 @@ void arch_set_freq_scale(struct cpumask *cpus, unsigned long cur_freq,
 		per_cpu(max_cpu_freq, i) = max_freq;
 	}
 }
+EXPORT_SYMBOL_GPL(topology_scale_freq_invariant);
 
 void arch_set_max_freq_scale(struct cpumask *cpus,
 			     unsigned long policy_max_freq)

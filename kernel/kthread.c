@@ -598,6 +598,7 @@ int kthreadd(void *unused)
 
 	return 0;
 }
+EXPORT_SYMBOL_GPL(kthread_bind_mask);
 
 void __kthread_init_worker(struct kthread_worker *worker,
 				const char *name,
