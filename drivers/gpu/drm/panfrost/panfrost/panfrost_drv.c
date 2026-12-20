@@ -11,7 +11,6 @@
 #include <drm/drm_drv.h>
 #include <drm/drm_ioctl.h>
 #include <drm/drm_syncobj.h>
-#include <drm/drm_utils.h>
 
 #include "panfrost_device.h"
 #include "panfrost_gem.h"
@@ -20,6 +19,7 @@
 #include "panfrost_gpu.h"
 #include "panfrost_perfcnt.h"
 
+extern signed long drm_timeout_abs_to_jiffies(int64_t timeout_nsec);
 static bool unstable_ioctls;
 module_param_unsafe(unstable_ioctls, bool, 0600);
 
