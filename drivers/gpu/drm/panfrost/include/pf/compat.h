@@ -10,6 +10,7 @@
 #include <linux/version.h>
 #include <linux/reservation.h>
 #include <linux/idr.h>
+#include <linux/sched.h>
 #include <drm/drm.h>
 #include <drm/drmP.h>
 #include <drm/drm_gem.h>
@@ -22,6 +23,8 @@
 #ifndef for_each_sgtable_sg
 #define for_each_sgtable_sg(sgt, sg, i)		for_each_sg((sgt)->sgl, sg, (sgt)->orig_nents, i)
 #define for_each_sgtable_dma_sg(sgt, sg, i)	for_each_sg((sgt)->sgl, sg, (sgt)->nents, i)
+extern int sched_set_fifo_low(struct task_struct *p);
+
 static inline int dma_map_sgtable(struct device *dev, struct sg_table *sgt,
 				  enum dma_data_direction dir, unsigned long attrs)
 {
@@ -67,18 +70,6 @@ static inline ktime_t dma_fence_timestamp(struct dma_fence *fence)
 
 	return fence->timestamp;
 }
-
-/* 5.9: prioridade FIFO minima para a thread do scheduler. */
-#if !defined(sched_set_fifo_low)
-#include <linux/sched.h>
-#include <uapi/linux/sched/types.h>
-static inline void sched_set_fifo_low(struct task_struct *p)
-{
-	struct sched_param sp = { .sched_priority = 1 };
-
-	WARN_ON_ONCE(sched_setscheduler(p, SCHED_FIFO, &sp) != 0);
-}
-#endif
 
 /* 5.x: drm_gem_object_put e o antigo _unlocked (o do 4.19 exige struct_mutex). */
 #define drm_gem_object_put drm_gem_object_put_unlocked
