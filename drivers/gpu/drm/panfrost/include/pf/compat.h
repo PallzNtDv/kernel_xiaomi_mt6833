@@ -24,6 +24,7 @@
 #define for_each_sgtable_sg(sgt, sg, i)		for_each_sg((sgt)->sgl, sg, (sgt)->orig_nents, i)
 #define for_each_sgtable_dma_sg(sgt, sg, i)	for_each_sg((sgt)->sgl, sg, (sgt)->nents, i)
 extern int sched_set_fifo_low(struct task_struct *p);
+extern signed long drm_timeout_abs_to_jiffies(int64_t timeout_nsec);
 
 static inline int dma_map_sgtable(struct device *dev, struct sg_table *sgt,
 				  enum dma_data_direction dir, unsigned long attrs)
@@ -104,7 +105,6 @@ void drm_gem_unlock_reservations(struct drm_gem_object **objs, int count,
 int drm_gem_objects_lookup(struct drm_file *filp, void __user *bo_handles,
 			   int count, struct drm_gem_object ***objs_out);
 
-signed long drm_timeout_abs_to_jiffies(int64_t timeout_nsec);
 
 struct dma_fence;
 int drm_gem_fence_array_add(struct xarray *fence_array, struct dma_fence *fence);
