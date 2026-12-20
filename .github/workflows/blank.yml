@@ -144,7 +144,7 @@ jobs:
           set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
           } # end attributes
 
-          block=auto;
+          block=/dev/block/by-name/boot;
           is_slot_device=auto;
           ramdisk_compression=auto;
           patch_vbmeta_flag=auto;
@@ -167,9 +167,8 @@ jobs:
 
           sleep 2;
 
-          split_boot;
-          flash_boot;
-          flash_dtbo;
+          dump_boot;
+          write_boot;
           EOF_AK3
           
           if [ -f "$GITHUB_WORKSPACE/out/arch/arm64/boot/Image.gz-dtb" ]; then
