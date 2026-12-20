@@ -108,7 +108,7 @@ retry:
 		if (i == contended)
 			continue;
 
-		ret = reservation_object_lock_interruptible(pf_gem_resv(objs[i]),
+		ret = ww_mutex_lock_interruptible(pf_gem_resv(objs[i]),
 							    acquire_ctx);
 		if (ret) {
 			int j;
