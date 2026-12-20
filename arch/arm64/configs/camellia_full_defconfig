@@ -5708,3 +5708,8 @@ CONFIG_REKERNEL_NETWORK=y
 #NoMount 
 #
 CONFIG_NOMOUNT=y
+
+#
+# Baseband-Guard
+#
+CONFIG_BBG=y

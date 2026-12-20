@@ -63,6 +63,11 @@ jobs:
           git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git gcc64
           git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git gcc32
 
+      - name: Patch LSM Kconfig for baseband_guard
+        run: |
+          cd $GITHUB_WORKSPACE
+          sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
+
       - name: Compile Kernel
         run: |
           cd $GITHUB_WORKSPACE
