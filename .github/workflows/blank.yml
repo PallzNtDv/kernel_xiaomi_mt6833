@@ -125,7 +125,7 @@ jobs:
           ui_print "                 Kernel Feature:                  ";
           ui_print "  BBG Bore-7.0.0 MGLRU Adios-3.3.0 BBR ReKernel   ";
           ui_print " BakaSU Painfrost-driver reflex-0.4.0 SuSFS-2.4.0 ";
-          ui_print " DroidSpaces le9uo re-swappiness                  ";
+          ui_print " DroidSpaces le9uo re-swappiness NoMount          ";
           ui_print "==================================================";
           ui_print "                 Credit/Thx to                    ";
           ui_print "   RanggaWbp @alphaz03 camellian-devs Addster09   ";
