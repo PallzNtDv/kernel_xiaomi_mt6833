@@ -7,6 +7,11 @@ on:
         description: 'Target Defconfig File Name'
         required: true
         default: 'camellia_full_defconfig'
+      debug:
+        description: "Enable debug steps"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -17,6 +22,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
 
       - name: Send Telegram Build Started
         uses: appleboy/telegram-action@master
@@ -55,6 +63,27 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
+
+      - name: Debug workspace & symlink
+        if: ${{ inputs.debug == true }}
+        run: |
+          echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
+          ls -ld "$GITHUB_WORKSPACE"
+          readlink -f "$GITHUB_WORKSPACE"
+          pwd
+          echo "--- core.symlinks ---"
+          git config --get core.symlinks || echo "(unset)"
+          echo "--- submodule status ---"
+          git submodule status
+          echo "--- drivers/kernelsu ---"
+          ls -la drivers/kernelsu 2>&1 || true
+          readlink -f drivers/kernelsu 2>&1 || echo "DANGLING"
+          echo "--- Kconfig targets ---"
+          ls -la drivers/kernelsu/Kconfig 2>&1 || true
+          ls -la KernelSU/kernel/Kconfig 2>&1 || true
+          echo "--- mount/df ---"
+          df -h "$GITHUB_WORKSPACE"
+          mount | grep "$GITHUB_WORKSPACE" || true
 
       - name: Compile Kernel
         run: |
