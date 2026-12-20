@@ -559,7 +559,6 @@ static struct drm_driver panfrost_drm_driver = {
 	.gem_free_object_unlocked = panfrost_gem_free_object,
 	.gem_open_object	= panfrost_gem_open,
 	.gem_close_object	= panfrost_gem_close,
-	.gem_print_info		= drm_gem_shmem_object_print_info,
 	.gem_prime_pin		= panfrost_gem_pin,
 	.gem_prime_unpin	= drm_gem_shmem_object_unpin,
 	.gem_prime_get_sg_table	= drm_gem_shmem_object_get_sg_table,
@@ -633,7 +632,7 @@ err_out1:
 	panfrost_device_fini(pfdev);
 	pm_runtime_set_suspended(pfdev->dev);
 err_out0:
-	drm_dev_put(ddev);
+	drm_dev_unref(ddev);
 	return err;
 }
 
@@ -650,7 +649,7 @@ static int panfrost_remove(struct platform_device *pdev)
 	panfrost_device_fini(pfdev);
 	pm_runtime_set_suspended(pfdev->dev);
 
-	drm_dev_put(ddev);
+	drm_dev_unref(ddev);
 	return 0;
 }
 
