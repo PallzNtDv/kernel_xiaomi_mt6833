@@ -108,7 +108,7 @@ retry:
 		if (i == contended)
 			continue;
 
-		ret = ww_mutex_lock_interruptible(pf_gem_resv(objs[i]),
+		ret = ww_mutex_lock_interruptible(&pf_gem_resv(objs[i])->lock,
 							    acquire_ctx);
 		if (ret) {
 			int j;
