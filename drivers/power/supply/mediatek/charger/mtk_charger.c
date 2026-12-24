@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2016 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -91,11 +90,11 @@ static int thermal_mitigation_dcp[THERMAL_MAX] = {
 	2000000, 2000000, 0, 0, 0 };
 
 static int thermal_mitigation_qc2[THERMAL_MAX] = {
-	2000000, 2000000, 2000000, 2000000, 2000000,
-	1200000, 1200000, 1200000, 1000000, 1000000,
-	800000, 2000000, 2000000, 2000000, 2000000,
-	2000000, 1700000, 1700000, 1700000, 1700000,
-	1700000, 1700000, 0, 0, 0 };
+	2000000, 1800000, 1400000, 1200000, 1000000,
+	1000000, 800000, 800000, 600000, 500000,
+	400000, 2000000, 1700000, 1500000, 1400000,
+	1300000, 1300000, 1200000, 1200000, 1200000,
+	1100000, 1100000, 0, 0, 0 };
 
 static int thermal_mitigation_dcp_india[THERMAL_MAX] = {
 	2000000, 2000000, 2000000, 1600000, 1600000,
@@ -105,11 +104,11 @@ static int thermal_mitigation_dcp_india[THERMAL_MAX] = {
 	2000000, 2000000, 0, 0, 0 };
 
 static int thermal_mitigation_qc2_india[THERMAL_MAX] = {
-	2000000, 2000000, 2000000, 2000000, 2000000,
-	1200000, 1200000, 1200000, 1000000, 1000000,
-	800000, 2000000, 2000000, 2000000, 2000000,
-	1600000, 1600000, 1600000, 1500000, 1400000,
-	1200000, 1200000, 0, 0, 0 };
+	2000000, 1800000, 1400000, 1200000, 1000000,
+	1000000, 800000, 800000, 600000, 500000,
+	400000, 2000000, 1700000, 1500000, 1400000,
+	1300000, 1300000, 1200000, 1200000, 1200000,
+	1100000, 1100000, 0, 0, 0 };
 /* BSP.Charger - 2020.12.24 - modify thermal current limit - end */
 
 /* We use soft HVDCP2 solution, no need HVDCP3 */
@@ -133,7 +132,8 @@ void hqsys_pcba_set_thermal_current_limit(void)
 	pcba_to_thermal = get_huaqin_pcba_config();
 
 	if (pcba_to_thermal == PCBA_K19P_P1_INDIA || pcba_to_thermal == PCBA_K19P_P1_1_INDIA
-			|| pcba_to_thermal == PCBA_K19P_P2_INDIA || pcba_to_thermal == PCBA_K19P_MP_INDIA)
+			|| pcba_to_thermal == PCBA_K19P_P2_INDIA || pcba_to_thermal == PCBA_K19P_MP_INDIA
+				|| pcba_to_thermal == PCBA_K19_P2_INDIA || pcba_to_thermal == PCBA_K19_MP_INDIA)
 		is_india = true;
 
 	pr_err("thermal_pcba is %d, is_india:%d\n", pcba_to_thermal, is_india);

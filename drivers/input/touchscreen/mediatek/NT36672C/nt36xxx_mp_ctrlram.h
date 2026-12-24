@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2010 - 2018 Novatek, Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * $Revision: 52752 $
  * $Date: 2019-11-06 18:05:46 +0800 (周三, 06 11月 2019) $

@@ -184,6 +184,8 @@ enum power_supply_property {
 	POWER_SUPPLY_PROP_RESISTANCE,
 	/* BSP.Charge - 2020.11.11 - Add node to show typec_cc_orientation */
 	POWER_SUPPLY_PROPER_TYPEC_CC_ORIENTATION,
+	/* BSP.Charge - 2021.03.15 - Add node to show quick_charge_type */
+	POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE,
 	/* Local extensions */
 	POWER_SUPPLY_PROP_USB_HC,
 	POWER_SUPPLY_PROP_USB_OTG,

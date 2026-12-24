@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2015 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -46,13 +45,11 @@ static HW_INFO(HWID_FP, fingerprint);
 static HW_INFO(HWID_PCBA, pcba_config);
 /* BSP.Charge - 2020.11.26 - Add node to show pmic_version */
 static HW_INFO(HWID_PMIC, pmic_version);
-
 /* BSP.Audio - 2020.11.11 - modify to bring up second PA */
 static HW_INFO(HWID_AUDIO, audio_PA);
 /* end modify*/
-
 struct pcba_info K19_PCBA[] = {
-	{PCBA_K19_P0_1_CN, "PCBA_K19_P0-1_CN"},
+	{PCBA_K19_MP_CNR, "PCBA_K19_MP_CNR"},
 	{PCBA_K19_P0_1_GLOBAL, "PCBA_K19_P0-1_GLOBAL"},
 	{PCBA_K19P_P1_INDIA, "PCBA_K19P_P1_INDIA"},
 	{PCBA_K19_P1_CN_NEW, "PCBA_K19_P1_CN_NEW"},
@@ -168,6 +165,10 @@ static ssize_t huaqin_show(struct kobject *kobj, struct attribute *a, char *buf)
 			count = sprintf(buf, "%s\n", "incell,vendor:36,IC:0c");
 		} else if (strstr(saved_command_line, "dsi_panel_K19_43_02_0b_vdo")) {
 			count = sprintf(buf, "%s\n", "incell,vendor:43,IC:0b");
+		} else if (strstr(saved_command_line, "dsi_panel_K19_36_02_0d_vdo")) {
+			count = sprintf(buf, "%s\n", "incell,vendor:36,IC:0d");
+		} else if (strstr(saved_command_line, "dsi_panel_K19_43_02_0b2_vdo")) {
+			count = sprintf(buf, "%s\n", "incell,vendor:43,IC:0b2");
 		} else {
 			count = sprintf(buf, "LCM error\n");
 		}

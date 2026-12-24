@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2010 - 2018 Novatek, Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * $Revision: 63020 $
  * $Date: 2020-05-26 16:16:35 +0800 (周二, 26 5月 2020) $
@@ -112,13 +111,18 @@ extern const uint16_t gesture_key_array[];
 extern char *BOOT_UPDATE_FIRMWARE_NAME;
 extern char *MP_UPDATE_FIRMWARE_NAME;
 /*BSP.TP - add tp compare - 20201116 - End*/
-#define POINT_DATA_CHECKSUM 0
+#define POINT_DATA_CHECKSUM 1
 #define POINT_DATA_CHECKSUM_LEN 65
 
+/*pressure report*/
+#define NVT_REPORT_PRESSURE_EN 0
+
 //---ESD Protect.---
+#define NVT_TOUCH_ESD_PROTECT 1
 #define NVT_TOUCH_ESD_CHECK_PERIOD 1500	/* ms */
 #define NVT_TOUCH_WDT_RECOVERY 1
 #define NVT_TOUCH_ESD_DISP_RECOVERY 1
+#define NVT_TOUCH_VDD_TP_RECOVERY 1
 
 struct nvt_ts_data {
 	struct spi_device *client;
@@ -208,6 +212,25 @@ typedef enum {
 	NVTREAD  = 1
 } NVT_SPI_RW;
 
+#if NVT_TOUCH_ESD_DISP_RECOVERY
+#define ILM_CRC_FLAG        0x01
+#define DLM_CRC_FLAG        0x02
+#define CRC_DONE            0x04
+#define F2C_RW_READ         0x00
+#define F2C_RW_WRITE        0x01
+#define BIT_F2C_EN          0
+#define BIT_F2C_RW          1
+#define BIT_CPU_IF_ADDR_INC 2
+#define BIT_CPU_POLLING_EN  5
+#define FFM2CPU_CTL         0x3F280
+#define F2C_LENGTH          0x3F283
+#define CPU_IF_ADDR         0x3F284
+#define FFM_ADDR            0x3F286
+#define CP_TP_CPU_REQ       0x3F291
+#define TOUCH_DATA_ADDR     0x20000
+#define DISP_OFF_ADDR       0x2800
+#endif /* NVT_TOUCH_ESD_DISP_RECOVERY */
+
 //---extern structures---
 extern struct nvt_ts_data *ts;
 
@@ -230,6 +253,9 @@ int32_t nvt_set_page(uint32_t addr);
 int32_t nvt_write_addr(uint32_t addr, uint8_t data);
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 extern void nvt_esd_check_enable(uint8_t enable);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#if NVT_TOUCH_ESD_DISP_RECOVERY
+int32_t nvt_f2c_read_write(uint8_t F2C_RW, uint32_t DDIC_REG_ADDR, uint16_t len, uint8_t *data);
+#endif /* NVT_TOUCH_ESD_DISP_RECOVERY */
 
 #endif /* _LINUX_NVT_TOUCH_H */

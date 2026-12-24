@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2016 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -449,9 +448,6 @@ struct charger_manager {
 	u_int g_scd_pid;
 	struct scd_cmd_param_t_1 sc_data;
 
-	bool force_disable_pp[TOTAL_CHARGER];
-	bool enable_pp[TOTAL_CHARGER];
-	struct mutex pp_lock[TOTAL_CHARGER];
 	/* BSP.Charger - 2020.11.27 - add custormer info - start */
 	bool is_input_suspend;
 	int system_temp_level;
@@ -470,6 +466,9 @@ struct charger_manager {
 	/* BSP.Charge - 2021.01.11 - add ffc  parameters - end */
 	/* BSP.Charge - 2021.01.12 - under this uisoc then turn on recharger */
 	int recharger_uisoc_limit;
+	bool force_disable_pp[TOTAL_CHARGER];
+	bool enable_pp[TOTAL_CHARGER];
+	struct mutex pp_lock[TOTAL_CHARGER];
 };
 
 /* charger related module interface */

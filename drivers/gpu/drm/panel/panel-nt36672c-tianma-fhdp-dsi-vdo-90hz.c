@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2015 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -28,6 +27,8 @@
 #include <linux/of_platform.h>
 #include <linux/of_graph.h>
 #include <linux/platform_device.h>
+#include <linux/gfp.h>
+#include <linux/kmemleak.h>
 
 #define CONFIG_MTK_PANEL_EXT
 #if defined(CONFIG_MTK_PANEL_EXT)
@@ -54,13 +55,22 @@ static int current_fps = 60;
 #define LCM_DENSITY (405)
 
 /*BSP.Touch - 2020.11.12 - Add for adjust the TP on screen timing*/
+#define TP_SOFT_VDDI 1
 extern int32_t nvt_ts_tp_resume(void);
+extern int32_t nvt_ts_tp_suspend(void);
+#if TP_SOFT_VDDI
+extern void nvt_bootloader_reset_locked(void);
+extern int32_t nvt_esd_vdd_tp_recovery(void);
+#endif
+extern bool esd_flag;
 /*BSP.Touch - 2020.11.27 - Add for double click*/
 extern bool nvt_gesture_flag;
 extern int lcm_name[10];
 static char bl_tb0[] = { 0x51, 0xff };
 
 extern int _lcm_i2c_write_bytes(unsigned char addr, unsigned char value);
+extern int real_refresh;
+extern int temp_refresh;
 /***********************************/
 
 struct tianma {
@@ -96,6 +106,23 @@ static inline struct tianma *panel_to_tianma(struct drm_panel *panel)
 {
 	return container_of(panel, struct tianma, panel);
 }
+
+static ssize_t mtkfb_get_refresh(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	int ret;
+	ret = scnprintf(buf, PAGE_SIZE, "%3d\n", real_refresh);
+	return ret;
+}
+
+static ssize_t mtkfb_set_refresh(struct device *dev, struct device_attribute *attr, const char *buf, size_t len)
+{
+
+		sscanf(buf, "%3d", &real_refresh);
+
+		return len;
+}
+static DEVICE_ATTR(mtkfb_fps, 0644, mtkfb_get_refresh, mtkfb_set_refresh);
+
 
 #ifdef PANEL_SUPPORT_READBACK
 static int tianma_dcs_read(struct tianma *ctx, u8 cmd, void *data, size_t len)
@@ -158,13 +185,26 @@ static void tianma_panel_init(struct tianma *ctx)
 	// lcd reset H -> L -> L
 	ctx->reset_gpio = devm_gpiod_get(ctx->dev, "reset", GPIOD_OUT_HIGH);
 	gpiod_set_value(ctx->reset_gpio, 0);
-	usleep_range(6000, 6001);
+	usleep_range(5000, 5001);
 	gpiod_set_value(ctx->reset_gpio, 1);
-	usleep_range(6000, 6001);
+	usleep_range(5000, 5001);
 	gpiod_set_value(ctx->reset_gpio, 0);
-	usleep_range(6000, 6001);
+	usleep_range(5000, 5001);
 	gpiod_set_value(ctx->reset_gpio, 1);
-	usleep_range(12000, 12001);
+	usleep_range(10000, 10001);
+#if TP_SOFT_VDDI
+	if (esd_flag == true) {
+		nvt_bootloader_reset_locked();
+		tianma_dcs_write_seq_static(ctx, 0xFF, 0xC0);
+		tianma_dcs_write_seq_static(ctx, 0x4B, 0x0);
+		msleep(1000);
+		nvt_esd_vdd_tp_recovery();
+		msleep(1000);
+		tianma_dcs_write_seq_static(ctx, 0xFF, 0xC0);
+		tianma_dcs_write_seq_static(ctx, 0x4B, 0x0E);
+		msleep(50);
+	}
+#endif
 	devm_gpiod_put(ctx->dev, ctx->reset_gpio);
 	// end
 #if HFP_SUPPORT
@@ -188,13 +228,12 @@ static void tianma_panel_init(struct tianma *ctx)
     tianma_dcs_write_seq_static(ctx, 0xFF, 0x2B);
     tianma_dcs_write_seq_static(ctx, 0xFB, 0x01);
     tianma_dcs_write_seq_static(ctx, 0xB7, 0x0A);
-
     tianma_dcs_write_seq_static(ctx, 0xB8, 0x16);
-
     tianma_dcs_write_seq_static(ctx, 0xC0, 0x01);
 
     tianma_dcs_write_seq_static(ctx, 0xFF, 0xF0);
     tianma_dcs_write_seq_static(ctx, 0xFB, 0x01);
+
     tianma_dcs_write_seq_static(ctx, 0x1C, 0x01);
 
     tianma_dcs_write_seq_static(ctx, 0x33, 0x01);
@@ -208,14 +247,16 @@ static void tianma_panel_init(struct tianma *ctx)
     tianma_dcs_write_seq_static(ctx, 0xFB, 0x01);
     tianma_dcs_write_seq_static(ctx, 0x53, 0x22);
     tianma_dcs_write_seq_static(ctx, 0x54, 0x02);
+
     tianma_dcs_write_seq_static(ctx, 0xFF, 0x10);
     tianma_dcs_write_seq_static(ctx, 0xFB, 0x01);
     tianma_dcs_write_seq_static(ctx, 0xC0, 0x00);
+
     tianma_dcs_write_seq_static(ctx, 0x11);
     msleep(70);
 	/* Display On*/
 	tianma_dcs_write_seq_static(ctx, 0x29);
-    msleep(50);
+	msleep(10);
 	pr_info("%s-\n", __func__);
 }
 
@@ -244,6 +285,11 @@ static int tianma_unprepare(struct drm_panel *panel)
 
 	if (!ctx->prepared)
 		return 0;
+
+	if (esd_flag == true) {
+		pr_info("%s, Now esd_flag = %d\n", __func__, esd_flag);
+		nvt_ts_tp_suspend();
+	}
 
 	/* BSP.lcm - 2020.11.12 - pull down pwm pin */
 	ctx->pwm =
@@ -274,6 +320,7 @@ static int tianma_unprepare(struct drm_panel *panel)
 		gpiod_set_value(ctx->bias_neg, 1);
 		devm_gpiod_put(ctx->dev, ctx->bias_neg);
 		usleep_range(2000, 2001);
+
 		ctx->bias_pos =
 		    devm_gpiod_get_index(ctx->dev, "bias", 0, GPIOD_OUT_HIGH);
 		gpiod_set_value(ctx->bias_pos, 1);
@@ -301,7 +348,7 @@ static int tianma_prepare(struct drm_panel *panel)
 	gpiod_set_value(ctx->bias_pos, 1);
 	devm_gpiod_put(ctx->dev, ctx->bias_pos);
 
-	usleep_range(5000, 5001);
+	usleep_range(1000, 1001);
 	ctx->bias_neg =
 	    devm_gpiod_get_index(ctx->dev, "bias", 1, GPIOD_OUT_HIGH);
 	gpiod_set_value(ctx->bias_neg, 1);
@@ -310,7 +357,7 @@ static int tianma_prepare(struct drm_panel *panel)
 	_lcm_i2c_write_bytes(0x0, 0x0f);
 	_lcm_i2c_write_bytes(0x1, 0x0f);
 
-	usleep_range(12000, 12001);
+	usleep_range(10000, 10001);
 
 	tianma_panel_init(ctx);
 	/* BSP.lcm - 2020.11.12 - pull up pwm pin */
@@ -331,8 +378,11 @@ static int tianma_prepare(struct drm_panel *panel)
 	// shifan@bsp.tp 20191226 add for loading tp fw when screen lighting on
 	lcd_queue_load_tp_fw();
 #endif
-	/*BSP.Touch - 2020.11.12 - Add for adjust the TP on screen timing*/
-//	nvt_ts_tp_resume();
+	if (esd_flag == true) {
+		pr_info("%s, Now esd_flag = %d\n", __func__, esd_flag);
+		nvt_ts_tp_resume();
+	}
+
 	pr_info("%s-\n", __func__);
 	return ret;
 }
@@ -398,7 +448,7 @@ static const struct drm_display_mode performance_mode = {
 #define VFP_30HZ (5002)
 #define VFP_45HZ (2530)
 #define VFP_50HZ (2032)
-#define VFP_60HZ (1351)
+#define VFP_60HZ (1292)
 #define VFP_90HZ (54)
 #define VSA (4)
 #define VBP (16)
@@ -471,6 +521,7 @@ static struct mtk_panel_params ext_params = {
 	.vfp_low_power = 2032,
 	.cust_esd_check = 1,
 	.esd_check_enable = 1,
+	.lcm_index = 0,
 	.lcm_esd_check_table[0] = {
 		.cmd = 0x0A, .count = 1, .para_list[0] = 0x9C,
 	},
@@ -503,6 +554,7 @@ static struct mtk_panel_params ext_params_90hz = {
 	.vfp_low_power = 2032,
 	.cust_esd_check = 1,
 	.esd_check_enable = 1,
+	.lcm_index = 0,
 	.lcm_esd_check_table[0] = {
 
 		.cmd = 0x0A, .count = 1, .para_list[0] = 0x9C,
@@ -536,6 +588,7 @@ static struct mtk_panel_params ext_params_50hz = {
 	.vfp_low_power = 0,
 	.cust_esd_check = 1,
 	.esd_check_enable = 1,
+	.lcm_index = 0,
 	.lcm_esd_check_table[0] = {
 		.cmd = 0x0A, .count = 1, .para_list[0] = 0x9C,
 	},
@@ -568,6 +621,7 @@ static struct mtk_panel_params ext_params_30hz = {
 	.vfp_low_power = 0,
 	.cust_esd_check = 1,
 	.esd_check_enable = 1,
+	.lcm_index = 0,
 	.lcm_esd_check_table[0] = {
 		.cmd = 0x0A, .count = 1, .para_list[0] = 0x9C,
 	},
@@ -668,7 +722,8 @@ static int mtk_panel_ext_param_set(struct drm_panel *panel, unsigned int mode)
 #endif
 	} else
 		ret = 1;
-
+	temp_refresh = m->vrefresh;
+	real_refresh = temp_refresh;
 	return ret;
 }
 
@@ -948,6 +1003,7 @@ static int tianma_probe(struct mipi_dsi_device *dsi)
 		return ret;
 
 #endif
+	device_create_file(dev, &dev_attr_mtkfb_fps);
 
 	pr_info("%s- dsi_panel_K19_36_02_0a_vdo,rt4801\n", __func__);
 

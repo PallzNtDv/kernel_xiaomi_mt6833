@@ -31,7 +31,7 @@ typedef struct {
 	int voltage;
 };
 static board_id_map_t PCBA_DETECT_K19_TYPE_CN[] = {
-	{130, 225, PCBA_K19_P0_1_CN},
+	{486, 565, PCBA_K19_MP_CNR},
 };
 
 static board_id_map_t PCBA_DETECT_K19_TYPE_GLOBAL[] = {

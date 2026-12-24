@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2016 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -24,7 +23,6 @@
 #define USB_CHARGER_CURRENT_CONFIGURED		500000 /* 500mA */
 #define USB_CHARGER_CURRENT			500000 /* 500mA */
 #define AC_CHARGER_CURRENT			2050000
-/* BSP.Charge - 2020.03.02 - modify AC_CHARGER_INPUT_CURRENT */
 #define AC_CHARGER_INPUT_CURRENT		2050000
 #define NON_STD_AC_CHARGER_CURRENT		500000
 #define CHARGING_HOST_CHARGER_CURRENT		650000

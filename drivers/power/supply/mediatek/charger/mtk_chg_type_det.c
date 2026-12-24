@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2016 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -9,7 +8,7 @@
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See [gnu.org](http://www.gnu.org/licenses/gpl-2.0.html) for more details.
+ * See http://www.gnu.org/licenses/gpl-2.0.html for more details.
  */
 
 #include <generated/autoconf.h>
@@ -53,9 +52,13 @@
 #include <tcpm.h>
 
 #include "mtk_charger_intf.h"
+/*BSP.TP - 2021.04.01 - Add tp charger mode flasg*/
+bool tp_charger_status;
 
 /* BSP.Charger - 2020.11.11 - add usb_otg node */
 extern bool usb_otg;
+/*BSP.TP - 2021.04.01 - Add tp charger mode flasg*/
+bool tp_charger_status;
 
 #ifdef CONFIG_EXTCON_USB_CHG
 struct usb_extcon_info {
@@ -97,9 +100,9 @@ struct chg_type_info {
 	struct work_struct chg_in_work;
 	bool ignore_usb;
 	bool plugin;
-	bool bypass_chgdet;
 	/* BSP.Charge - 2021.03.02 - Add node to show typec_mode */
 	int typec_mode;
+	bool bypass_chgdet;
 };
 
 #ifdef CONFIG_FPGA_EARLY_PORTING
@@ -337,7 +340,7 @@ static int mt_charger_set_property(struct power_supply *psy,
 
 /* BSP.Charge - 2020.11.06 - Add node to limit current start*/
 static int mt_charger_is_writeable(struct power_supply *psy,
-				   enum power_supply_property prop)
+					   enum power_supply_property prop)
 {
 	int rc;
 
@@ -376,9 +379,55 @@ static int mt_ac_get_property(struct power_supply *psy,
 	return 0;
 }
 
-/* BSP.Charge - 2020.11.11 - Add node to show typec_cc_orientation */
-extern int typec_cc_orient;
+/* BSP.Charge - 2021.03.02 - Add node to show quick_charge_type start */
+enum quick_charge_type {
+	QUICK_CHARGE_NORMAL = 0,
+	QUICK_CHARGE_FAST,
+	QUICK_CHARGE_FLASH,
+	QUICK_CHARGE_TURPE,
+	QUICK_CHARGE_MAX,
+};
 
+struct quick_charge {
+	enum charger_type adap_type;
+	enum quick_charge_type adap_cap;
+};
+
+#ifdef CONFIG_MTK_SOFT_HVDCP_2
+	struct quick_charge adapter_cap[7] = {
+#else
+	struct quick_charge adapter_cap[5] = {
+#endif
+	{ STANDARD_HOST,		QUICK_CHARGE_NORMAL },
+	{ CHARGING_HOST,		QUICK_CHARGE_NORMAL },
+	{ STANDARD_CHARGER,		QUICK_CHARGE_NORMAL },
+	{ NONSTANDARD_CHARGER,		QUICK_CHARGE_NORMAL },
+#ifdef CONFIG_MTK_SOFT_HVDCP_2
+	{ CHECK_HV,			QUICK_CHARGE_NORMAL },
+	{ HVDCP_CHARGER,		QUICK_CHARGE_FAST },
+#endif
+	{0, 0},
+};
+
+static int mtk_get_quick_charge_type(enum charger_type usb_type)
+{
+	int i = 0;
+
+	if (!usb_type)
+		return 0;
+
+	while (adapter_cap[i].adap_type != 0) {
+		if (usb_type == adapter_cap[i].adap_type)
+			return adapter_cap[i].adap_cap;
+		i++;
+	}
+
+	return 0;
+}
+
+/* BSP.Charge - 2021.03.02 - Add node to show quick_charge_type end */
+/* BSP.Charge - 2020.11.11 - Add node to show typec_cc_orientation*/
+extern int typec_cc_orient;
 static int mt_usb_get_property(struct power_supply *psy,
 	enum power_supply_property psp, union power_supply_propval *val)
 {
@@ -442,14 +491,24 @@ static int mt_usb_get_property(struct power_supply *psy,
 		val->intval = typec_cc_orient;
 		break;
 	case POWER_SUPPLY_PROP_USB_OTG:
-		val->intval = usb_otg ? 1 : 0;
+		if (usb_otg)
+			val->intval = 1;
+		else
+			val->intval = 0;
 		break;
 	/* BSP.Charge - 2020.11.09 - Add usb node - end */
 	/* BSP.Charge - 2021.03.02 - Add node to show typec_mode start */
 	case POWER_SUPPLY_PROP_TYPEC_MODE:
 		val->intval = mtk_chg->cti->typec_mode;
 		break;
+
 	/* BSP.Charge - 2021.03.02 - Add node to show typec_mode end */
+	/* BSP.Charge - 2021.03.02 - Add node to show quick_charge_type start */
+	case POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE:
+		val->intval = mtk_get_quick_charge_type(mtk_chg->chg_type);
+		break;
+
+	/* BSP.Charge - 2021.03.02 - Add node to show quick_charge_type end */
 	default:
 		return -EINVAL;
 	}
@@ -459,9 +518,8 @@ static int mt_usb_get_property(struct power_supply *psy,
 
 static enum power_supply_property mt_charger_properties[] = {
 	POWER_SUPPLY_PROP_ONLINE,
-	/* BSP.Charge - 2020.11.06 - Add node to limit current start*/
+/* BSP.Charge - 2020.11.06 - Add node to limit current start*/
 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
-	/* BSP.Charge - 2020.11.06 - Add node to limit current end */
 };
 
 static enum power_supply_property mt_ac_properties[] = {
@@ -476,15 +534,17 @@ static enum power_supply_property mt_usb_properties[] = {
 	POWER_SUPPLY_PROP_REAL_TYPE,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
+	POWER_SUPPLY_PROPER_TYPEC_CC_ORIENTATION,
 	/* BSP.Charge - 2020.11.09 - Add usb node - start*/
 	POWER_SUPPLY_PROP_REAL_TYPE,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
-	POWER_SUPPLY_PROPER_TYPEC_CC_ORIENTATION,
 	POWER_SUPPLY_PROP_USB_OTG,
 	/* BSP.Charge - 2020.11.09 - Add usb node - end */
 	/* BSP.Charge - 2021.03.02 - Add node to show typec_mode */
 	POWER_SUPPLY_PROP_TYPEC_MODE,
+	/* BSP.Charge - 2021.03.15 - Add node to show quick_charge_type */
+	POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE,
 };
 
 static void tcpc_power_off_work_handler(struct work_struct *work)
@@ -558,11 +618,11 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 	struct chg_type_info *cti = container_of(pnb,
 		struct chg_type_info, pd_nb);
 	int vbus = 0;
+
 	/* BSP.charge --2021.01.12-- Show animation when unplugged start */
 	static struct charger_device *primary_charger;
 	primary_charger = get_charger_by_name("primary_chg");
 	/* BSP.charge --2021.01.12-- Show animation when unplugged end */
-
 	switch (event) {
 	case TCP_NOTIFY_SINK_VBUS:
 		if (tcpm_inquire_typec_attach_state(cti->tcpc) ==
@@ -579,6 +639,8 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 			/* BSP.Charge - 2021.03.02 - Add node to show typec_mode */
 			cti->typec_mode = get_source_mode(noti);
 			plug_in_out_handler(cti, true, false);
+			/*BSP.TP - 2021.04.01 - Add tp charger mode flasg*/
+			tp_charger_status = true;
 		} else if ((noti->typec_state.old_state == TYPEC_ATTACHED_SNK ||
 		    noti->typec_state.old_state == TYPEC_ATTACHED_CUSTOM_SRC ||
 		    noti->typec_state.old_state == TYPEC_ATTACHED_NORP_SRC ||
@@ -588,26 +650,28 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 				vbus = battery_get_vbus();
 				pr_info("%s KPOC Plug out, vbus = %d\n",
 					__func__, vbus);
-				/* BSP.charge --2021.01.12-- Show animation when unplugged start */
-				// queue_work_on(cpumask_first(cpu_online_mask),
-				//               cti->pwr_off_wq,
-				//               &cti->pwr_off_work);
-				// break;
-				/* BSP.charge --2021.01.12-- Show animation when unplugged end */
+			/* BSP.charge --2021.01.12-- Show animation when unplugged start */
+				//queue_work_on(cpumask_first(cpu_online_mask),
+					      //cti->pwr_off_wq,
+					      //&cti->pwr_off_work);
+				//break;
 			}
 			/* BSP.Charge - 2021.03.02 - Add node to show typec_mode */
 			cti->typec_mode = POWER_SUPPLY_TYPEC_NONE;
 			pr_info("%s USB Plug out\n", __func__);
 			notify_plug_out();
 			charger_dev_enable_otg(primary_charger, false);
+			/* BSP.charge --2021.01.12-- Show animation when unplugged end */
 			plug_in_out_handler(cti, false, false);
+			/*BSP.TP - 2021.04.01 - Add tp charger mode flasg*/
+			tp_charger_status = false;
 		} else if (noti->typec_state.old_state == TYPEC_ATTACHED_SRC &&
 			noti->typec_state.new_state == TYPEC_ATTACHED_SNK) {
 			pr_info("%s Source_to_Sink\n", __func__);
 			/* BSP.Charge - 2021.03.02 - Add node to show typec_mode */
 			cti->typec_mode = POWER_SUPPLY_TYPEC_SINK;
 			plug_in_out_handler(cti, true, true);
-		} else if (noti->typec_state.old_state == TYPEC_ATTACHED_SNK &&
+		}  else if (noti->typec_state.old_state == TYPEC_ATTACHED_SNK &&
 			noti->typec_state.new_state == TYPEC_ATTACHED_SRC) {
 			pr_info("%s Sink_to_Source\n", __func__);
 			/* BSP.Charge - 2021.03.02 - Add node to show typec_mode */
@@ -743,9 +807,8 @@ static int mt_charger_probe(struct platform_device *pdev)
 	mt_chg->chg_desc.num_properties = ARRAY_SIZE(mt_charger_properties);
 	mt_chg->chg_desc.set_property = mt_charger_set_property;
 	mt_chg->chg_desc.get_property = mt_charger_get_property;
-	/* BSP.Charge - 2020.11.06 - Add node to limit current start*/
+/* BSP.Charge - 2020.11.06 - Add node to limit current start*/
 	mt_chg->chg_desc.property_is_writeable = mt_charger_is_writeable;
-	/* BSP.Charge - 2020.11.06 - Add node to limit current end */
 	mt_chg->chg_cfg.drv_data = mt_chg;
 
 	mt_chg->ac_desc.name = "ac";

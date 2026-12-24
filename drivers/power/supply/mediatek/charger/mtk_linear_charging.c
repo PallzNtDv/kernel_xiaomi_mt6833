@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2019 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -484,7 +483,7 @@ static int mtk_linear_charger_parse_dt(struct charger_manager *info)
 	struct linear_charging_alg_data *algo_data = info->algorithm_data;
 	struct device *dev = &(info->pdev->dev);
 	struct device_node *np = dev->of_node;
-	u32 val;
+	u32 val = 0;
 
 	if (of_property_read_u32(np, "recharge_offset", &val) >= 0) {
 		algo_data->recharge_offset = val;

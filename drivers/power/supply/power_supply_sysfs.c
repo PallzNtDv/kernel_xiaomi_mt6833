@@ -73,11 +73,11 @@ static const char * const power_supply_technology_text[] = {
 	"LiMn"
 };
 
-/* BSP.Charger - 2020.12.16 - add battery vendor info - start */
+/* BSP.Charger - 2020.11.09 - add battery vendor info - start */
 static const char * const power_supply_battery_type_text[] = {
-	"COSMX_68K", "NVT_330K", "Unuse", "Unknown"
+	"Sunwoda_68K", "NVT_330K", "Unuse", "Unknown"
 };
-/* BSP.Charger - 2020.12.16 - add battery vendor info - end */
+/* BSP.Charger - 2020.11.09 - add battery vendor info - end */
 
 static const char * const power_supply_capacity_level_text[] = {
 	"Unknown", "Critical", "Low", "Normal", "High", "Full"
@@ -112,8 +112,7 @@ static ssize_t power_supply_show_property(struct device *dev,
 
 		if (ret < 0) {
 			if (ret == -ENODATA)
-				dev_dbg_ratelimited(dev,
-					"driver has no data for `%s' property\n",
+				dev_dbg(dev, "driver has no data for `%s' property\n",
 					attr->attr.name);
 			else if (ret != -ENODEV && ret != -EAGAIN)
 				dev_err_ratelimited(dev,
@@ -294,6 +293,8 @@ static struct device_attribute power_supply_attrs[] = {
 	POWER_SUPPLY_ATTR(resistance),
 	/* BSP.Charge - 2020.11.11 - Add node to show typec_cc_orientation */
 	POWER_SUPPLY_ATTR(typec_cc_orientation),
+	/* BSP.Charge - 2021.03.15 - Add node to show quick_charge_type */
+	POWER_SUPPLY_ATTR(quick_charge_type),
 	/* Local extensions */
 	POWER_SUPPLY_ATTR(usb_hc),
 	POWER_SUPPLY_ATTR(usb_otg),

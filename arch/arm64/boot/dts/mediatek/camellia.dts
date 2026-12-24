@@ -2,7 +2,6 @@
  * Mediatek's mt6833 SoC device tree source
  *
  * Copyright (C) 2016 MediaTek Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -33,6 +32,10 @@
 		"nt36672c_fhdp_dsi_vdo_90hz_tianma_lcm_drv";
 };
 
+&mt6360_ldo {
+	sdcard_det_en = <1>;   //1表示使用这根pin，0表示不使用这根pin
+	sdcard_hlact = <0>;    //1表示高电平为SD拔出，0表示低电平为SD拔出
+};
 &mt6360_pmu {
 	mt6360,intr_gpio_num = <10>; /* direct defined GPIO num */
 	mt6360,intr_gpio = <&pio 10 0x0>;
@@ -164,7 +167,7 @@
 		};
 	};
 	panel3@2 {
-		compatible = "dsi_panel_K19_36_02_0c_vdo";
+		compatible = "dsi_panel_K19_43_02_0b2_vdo";
 		reg = <2>;
 		pm-enable-gpios = <&pio 136 0>;
 		reset-gpios = <&pio 86 0>;
@@ -178,6 +181,36 @@
 			};
 		};
 	};
+	panel4@3 {
+		compatible = "dsi_panel_K19_36_02_0d_vdo";
+		reg = <3>;
+		pm-enable-gpios = <&pio 136 0>;
+		reset-gpios = <&pio 86 0>;
+		pwm-gpios = <&pio 85 0>;
+		bias-gpios = <&pio 137 0>,
+			<&pio 138 0>;
+		pinctrl-names = "default";
+		port {
+			panel_in4: endpoint {
+				remote-endpoint = <&dsi_out>;
+			};
+		};
+	};
+	panel5@4 {
+		compatible = "dsi_panel_K19_36_02_0c_vdo";
+		reg = <4>;
+		pm-enable-gpios = <&pio 136 0>;
+		reset-gpios = <&pio 86 0>;
+		pwm-gpios = <&pio 85 0>;
+		bias-gpios = <&pio 137 0>,
+			<&pio 138 0>;
+		pinctrl-names = "default";
+		port {
+			panel_in5: endpoint {
+				remote-endpoint = <&dsi_out>;
+			};
+		};
+	};
 	ports {
 		port {
 			dsi_out: endpoint {
@@ -187,6 +220,7 @@
 	};
 };
 #endif
+
 /*BSP.Touch - Change dtsi file - 2020.11.18 - Start*/
 /*#include "mediatek/cust_mt6833_touch_1080x2300.dtsi"*/
 #include "mediatek/cust_mt6833_touch_1080x2400.dtsi"
@@ -419,7 +453,6 @@
 			compatible = "ti,lm3697-fault-monitor";
 		};
 	};
-
 
 	ktd@37 {
 		compatible = "ktd,ktd3137";

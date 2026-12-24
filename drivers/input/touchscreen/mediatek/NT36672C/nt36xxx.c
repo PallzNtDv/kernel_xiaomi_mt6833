@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2010 - 2018 Novatek, Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * $Revision: 64634 $
  * $Date: 2020-06-18 15:07:01 +0800 (周四, 18 6月 2020) $
@@ -46,7 +45,7 @@
 #include "nt36xxx.h"
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 #include <linux/jiffies.h>
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 static struct delayed_work nvt_esd_check_work;
@@ -54,7 +53,10 @@ static struct workqueue_struct *nvt_esd_check_wq;
 static unsigned long irq_timer;
 uint8_t esd_check;
 uint8_t esd_retry;
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+
+extern bool tp_charger_status;
+extern int32_t nvt_set_charger_switch(uint8_t charger_switch);
 
 #if NVT_TOUCH_EXT_PROC
 extern int32_t nvt_extra_proc_init(void);
@@ -158,6 +160,58 @@ const struct mtk_chip_config spi_ctrdata = {
 
 uint8_t bTouchIsAwake;
 
+#if NVT_TOUCH_VDD_TP_RECOVERY
+void nvt_bootloader_reset_locked(void)
+{
+	mutex_lock(&ts->lock);
+
+	NVT_LOG("start\n");
+	//---reset cmds to SWRST_N8_ADDR---
+
+	nvt_write_addr(SWRST_N8_ADDR, 0x69);
+	mutex_unlock(&ts->lock);
+	mdelay(5);  //wait tBRST2FR after Bootload RST
+	NVT_LOG("end\n");
+}
+
+EXPORT_SYMBOL(nvt_bootloader_reset_locked);
+
+int32_t nvt_esd_vdd_tp_recovery(void)
+{
+	int32_t ret = 0;
+	uint8_t buf[8] = {0};
+
+	mutex_lock(&ts->lock);
+
+	NVT_LOG("%s: run VDD_TP recovery\n", __func__);
+
+	// 5 SPI cmds
+	nvt_write_addr(0x3F302, 0x1F);
+	nvt_write_addr(0x3F344, 0x02);
+	nvt_write_addr(0x3F50E, 0x0A);
+	nvt_write_addr(0x3F384, 0x00);
+	nvt_write_addr(0x3F380, 0x01);
+	nvt_write_addr(0x3F020, 0xAA);
+	nvt_set_page(0x3F020);
+	buf[0] = 0x20;
+	buf[1] = 0x00;
+	ret = CTP_SPI_READ(ts->client, buf, 2);
+	NVT_ERR("%s: read 0x3F020 before bootloader reset = 0x%02X\n", __func__, buf[1]);
+	nvt_bootloader_reset();
+	nvt_set_page(0x3F020);
+	buf[0] = 0x20;
+	buf[1] = 0x00;
+	ret = CTP_SPI_READ(ts->client, buf, 2);
+	NVT_ERR("%s: read 0x3F020 after bootloader reset = 0x%02X\n", __func__, buf[1]);
+	nvt_set_page(ts->mmap->EVENT_BUF_ADDR);
+	mutex_unlock(&ts->lock);
+	return ret;
+
+}
+
+EXPORT_SYMBOL(nvt_esd_vdd_tp_recovery);
+
+#endif /* NVT_TOUCH_VDD_TP_RECOVERY */
 /*******************************************************
 Description:
 	Novatek touchscreen irq enable/disable function.
@@ -248,8 +302,6 @@ int32_t CTP_SPI_READ(struct spi_device *client, uint8_t *buf, uint16_t len)
 		if (ret == 0)
 			break;
 		retries++;
-		msleep(20);
-		NVT_ERR("error, retry=%d\n", retries);
 	}
 
 	if (unlikely(retries == 5)) {
@@ -285,8 +337,6 @@ int32_t CTP_SPI_WRITE(struct spi_device *client, uint8_t *buf, uint16_t len)
 		if (ret == 0)
 			break;
 		retries++;
-		msleep(20);
-		NVT_ERR("error, retry=%d\n", retries);
 	}
 
 	if (unlikely(retries == 5)) {
@@ -469,7 +519,7 @@ void nvt_sw_reset_idle(void)
 	//---MCU idle cmds to SWRST_N8_ADDR---
 	nvt_write_addr(SWRST_N8_ADDR, 0xAA);
 
-	usleep_range(15000, 16000);
+	msleep(15);
 }
 
 /*******************************************************
@@ -522,7 +572,7 @@ int32_t nvt_clear_fw_status(void)
 		if (buf[1] == 0x00)
 			break;
 
-		usleep_range(10000, 11000);
+		usleep_range(10000, 10000);
 	}
 
 	if (i >= retry) {
@@ -558,7 +608,7 @@ int32_t nvt_check_fw_status(void)
 		if ((buf[1] & 0xF0) == 0xA0)
 			break;
 
-		usleep_range(10000, 11000);
+		usleep_range(10000, 10000);
 	}
 
 	if (i >= retry) {
@@ -605,7 +655,7 @@ int32_t nvt_check_fw_reset_state(RST_COMPLETE_STATE check_reset_state)
 			break;
 		}
 
-		usleep_range(10000, 11000);
+		usleep_range(10000, 10000);
 	}
 
 	return ret;
@@ -622,6 +672,7 @@ return:
 int32_t nvt_read_pid(void)
 {
 	uint8_t buf[4] = {0};
+	int32_t ret = 0;
 
 	//---set xdata index to EVENT BUF ADDR---
 	nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_PROJECTID);
@@ -639,7 +690,7 @@ int32_t nvt_read_pid(void)
 
 	NVT_LOG("PID=%04X\n", ts->nvt_pid);
 
-	return 0;
+	return ret;
 }
 
 /*******************************************************
@@ -697,6 +748,7 @@ info_retry:
 
 	NVT_LOG("fw_ver = 0x%02X, fw_type = 0x%02X\n", ts->fw_ver, buf[14]);
 	/*BSP.Touch - 2020.11.13 - add for hw_info start*/
+	//printk("[%s]: fw_ver = 0x%02x \n", ts->fw_ver);
 	tp_fw_version = ts->fw_ver;
 	/*BSP.Touch - 2020.11.13 - add for hw_info end*/
 	//---Get Novatek PID---
@@ -704,6 +756,125 @@ info_retry:
 
 	return ret;
 }
+
+#if NVT_TOUCH_ESD_DISP_RECOVERY
+int32_t nvt_f2c_read_write(uint8_t F2C_RW, uint32_t DDIC_REG_ADDR, uint16_t len, uint8_t *data)
+{
+	uint8_t buf[8] = {0};
+	uint8_t retry = 0;
+	uint8_t f2c_control = 0;
+	uint32_t f2c_retry = 0;
+	uint32_t retry_max = 5;
+	int32_t ret = 0;
+
+	nvt_sw_reset_idle();
+
+	//Setp1: Set REG CPU_IF_ADDR[15:0]
+	nvt_set_page(CPU_IF_ADDR);
+	buf[0] = CPU_IF_ADDR & 0x7F;
+	buf[1] = (DDIC_REG_ADDR) & 0xFF;
+	buf[2] = (DDIC_REG_ADDR >> 8) & 0xFF;
+	CTP_SPI_WRITE(ts->client, buf, 3);
+
+
+	//Step2: Set REG FFM_ADDR[15:0]
+	nvt_set_page(FFM_ADDR);
+	buf[0] = FFM_ADDR & 0x7F;
+	buf[1] = (TOUCH_DATA_ADDR) & 0xFF;
+	buf[2] = (TOUCH_DATA_ADDR >> 8) & 0xFF;
+	buf[3] = 0x00;
+	if (ts->hw_crc > 1) {
+		CTP_SPI_WRITE(ts->client, buf, 4);
+	} else {
+		CTP_SPI_WRITE(ts->client, buf, 3);
+	}
+
+	//Step3: Write Data to TOUCH_DATA_ADDR
+	nvt_write_addr(TOUCH_DATA_ADDR, *data);
+
+	//Step4: Set REG F2C_LENGT[H7:0]
+	nvt_write_addr(F2C_LENGTH, len);
+
+	//Enable CP_TP_CPU_REQ
+	nvt_write_addr(CP_TP_CPU_REQ, 0x01);
+
+nvt_f2c_retry:
+	//Step5: Set REG CPU_Polling_En, F2C_RW, CPU_IF_ADDR_INC, F2C_EN
+	nvt_set_page(FFM2CPU_CTL);
+	buf[0] = FFM2CPU_CTL & 0x7F;
+	buf[1] = 0xFF;
+	ret = CTP_SPI_READ(ts->client, buf,  1 + len);//1 is AddrL
+	if (ret) {
+		NVT_ERR("Read FFM2CPU control failed!\n");
+		return ret;
+	}
+
+	f2c_control = buf[1] |
+		(0x01 << BIT_F2C_EN) |
+		(0x01 << BIT_CPU_IF_ADDR_INC) |
+		(0x01 << BIT_CPU_POLLING_EN);
+
+	if (F2C_RW == F2C_RW_READ) {
+		f2c_control = f2c_control & (~(1 << BIT_F2C_RW));
+	} else if (F2C_RW == F2C_RW_WRITE) {
+		f2c_control = f2c_control | (1 << BIT_F2C_RW);
+	}
+
+	nvt_write_addr(FFM2CPU_CTL, f2c_control);
+
+	//Step6: wait F2C_EN = 0
+	retry = 0;
+	while (1) {
+		nvt_set_page(FFM2CPU_CTL);
+		buf[0] = FFM2CPU_CTL & 0x7F;
+		buf[1] = 0xFF;
+		buf[2] = 0xFF;
+		ret = CTP_SPI_READ(ts->client, buf,  3);
+		if (ret) {
+			NVT_ERR("Read FFM2CPU control failed!\n");
+			return ret;
+		}
+
+		if ((buf[1] & 0x01) == 0x00)
+			break;
+
+		usleep_range(1000, 1000);
+		retry++;
+
+		if (unlikely(retry > 40)) {
+			NVT_ERR("Wait F2C_EN = 0 failed! retry = %d\n", retry);
+			return -EIO;
+		}
+	}
+
+	//Step7: Check REG TH_CPU_CHK  status (1: Success,  0: Fail), if 0, can Retry Step5.
+	if (((buf[2] & 0x04) >> 2) != 0x01) {
+		f2c_retry++;
+		if (f2c_retry <= retry_max) {
+			goto nvt_f2c_retry;
+		} else {
+			NVT_ERR("check TH_CPU_CHK failed!, buf[1]=0x%02X, buf[2]=0x%02X, f2c_retry = %d\n",
+					buf[1], buf[2], f2c_retry);
+			return -EIO;
+		}
+	}
+
+	if (F2C_RW == F2C_RW_READ) {
+		nvt_set_page(TOUCH_DATA_ADDR);
+		buf[0] = TOUCH_DATA_ADDR & 0x7F;
+		buf[1] = 0xFF;
+		ret = CTP_SPI_READ(ts->client, buf,  1 + len);//1 is AddrL
+		if (ret) {
+			NVT_ERR("Read data failed!\n");
+			return ret;
+		}
+		*data = buf[1];
+	}
+
+	return ret;
+}
+#endif /* NVT_TOUCH_ESD_DISP_RECOVERY */
+
 /*BSP.Touch - 2020.11.13 - add for hw_info start*/
 void get_tp_info(void)
 {
@@ -714,6 +885,8 @@ void get_tp_info(void)
 		sprintf(tp_version_info, "[Vendor]TRULY,[TP-IC]:NT36672C,[FW]0x%x,PID=%04X\n", tp_fw_version, ts->nvt_pid);
 	} else if (strstr(saved_command_line, "dsi_panel_K19_36_02_0c_vdo")) {
 		sprintf(tp_version_info, "[Vendor]Tianma,[TP-IC]:NT36672D,[FW]0x%x,PID=%04X\n", tp_fw_version, ts->nvt_pid);
+	} else if (strstr(saved_command_line, "dsi_panel_K19_43_02_0b2_vdo")) {
+		sprintf(tp_version_info, "[Vendor]TRULY(KN),[TP-IC]:NT36672C,[FW]0x%x,PID=%04X\n", tp_fw_version, ts->nvt_pid);
 	}
 	printk("[%s]: tp_version %s\n", __func__, tp_version_info);
 
@@ -779,7 +952,7 @@ static ssize_t nvt_flash_read(struct file *file, char __user *buff, size_t count
 	 */
 	cancel_delayed_work_sync(&nvt_esd_check_work);
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	spi_wr = str[0] >> 7;
 	memcpy(buf, str+2, ((str[0] & 0x7F) << 8) | str[1]);
@@ -849,7 +1022,7 @@ static int32_t nvt_flash_open(struct inode *inode, struct file *file)
 {
 	struct nvt_flash_data *dev;
 
-	dev = kzalloc(sizeof(struct nvt_flash_data), GFP_KERNEL);
+	dev = kmalloc(sizeof(struct nvt_flash_data), GFP_KERNEL);
 	if (dev == NULL) {
 		NVT_ERR("Failed to allocate memory for nvt flash data\n");
 		return -ENOMEM;
@@ -872,7 +1045,8 @@ static int32_t nvt_flash_close(struct inode *inode, struct file *file)
 {
 	struct nvt_flash_data *dev = file->private_data;
 
-	kfree(dev);
+	if (dev)
+		kfree(dev);
 
 	return 0;
 }
@@ -1169,6 +1343,7 @@ void nvt_esd_check_enable(uint8_t enable)
 	esd_check = enable;
 }
 
+extern bool g_trigger_disp_esd_recovery;
 static void nvt_esd_check_func(struct work_struct *work)
 {
 	unsigned int timer = jiffies_to_msecs(jiffies - irq_timer);
@@ -1176,21 +1351,28 @@ static void nvt_esd_check_func(struct work_struct *work)
 	//NVT_LOG("esd_check = %d (retry %d)\n", esd_check, esd_retry);	//DEBUG
 
 	if ((timer > NVT_TOUCH_ESD_CHECK_PERIOD) && esd_check) {
-		mutex_lock(&ts->lock);
-		NVT_ERR("do ESD recovery, timer = %d, retry = %d\n", timer, esd_retry);
-		/* do esd recovery, reload fw */
-		nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
-		mutex_unlock(&ts->lock);
-		/* update interrupt timer */
-		irq_timer = jiffies;
-		/* update esd_retry counter */
-		esd_retry++;
+		if (esd_retry < 2) {
+			mutex_lock(&ts->lock);
+			NVT_ERR("do ESD recovery, timer = %d, retry = %d\n", timer, esd_retry);
+			/* do esd recovery, reload fw */
+			nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
+			mutex_unlock(&ts->lock);
+			/* update interrupt timer */
+			irq_timer = jiffies;
+			/* update esd_retry counter */
+			esd_retry++;
+		} else { // esd_retry >= 2
+			NVT_ERR("esd_retry=%d, set g_trigger_disp_esd_recovery true!\n", esd_retry);
+			nvt_esd_check_enable(false);
+			esd_retry = 0;
+			g_trigger_disp_esd_recovery = true;
+		}
 	}
 
 	queue_delayed_work(nvt_esd_check_wq, &nvt_esd_check_work,
 			msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
 }
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 #if NVT_TOUCH_WDT_RECOVERY
 static uint8_t recovery_cnt;
@@ -1304,6 +1486,8 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	uint32_t position = 0;
 	uint32_t input_x = 0;
 	uint32_t input_y = 0;
+	uint32_t input_w = 0;
+	uint32_t input_p = 0;
 	uint8_t input_id = 0;
 #if MT_PROTOCOL_B
 	uint8_t press_id[TOUCH_MAX_FINGER_NUM] = {0};
@@ -1312,7 +1496,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	int32_t finger_cnt = 0;
 
 #if WAKEUP_GESTURE
-	if (likely(bTouchIsAwake == 0)) {
+	if (bTouchIsAwake == 0) {
 		pm_wakeup_event(&ts->input_dev->dev, 5000);
 	}
 #endif
@@ -1320,10 +1504,18 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	mutex_lock(&ts->lock);
 
 	ret = CTP_SPI_READ(ts->client, point_data, POINT_DATA_LEN + 1);
-	if (unlikely(ret < 0)) {
+	if (ret < 0) {
 		NVT_ERR("CTP_SPI_READ failed.(%d)\n", ret);
 		goto XFER_ERROR;
 	}
+/*
+	//--- dump SPI buf ---
+	for (i = 0; i < 10; i++) {
+		printk("%02X %02X %02X %02X %02X %02X  ",
+			point_data[1+i*6], point_data[2+i*6], point_data[3+i*6], point_data[4+i*6], point_data[5+i*6], point_data[6+i*6]);
+	}
+	printk("\n");
+*/
 
 #if NVT_TOUCH_WDT_RECOVERY
    /* ESD protect by WDT */
@@ -1338,7 +1530,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	if (nvt_fw_recovery(point_data)) {
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 		nvt_esd_check_enable(true);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 		goto XFER_ERROR;
 	}
 
@@ -1360,29 +1552,45 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 /*BSP.TP - Add pocket mode - 2020.11.26*/
 
 #if WAKEUP_GESTURE
-	if (likely(bTouchIsAwake == 0)) {
+	if (bTouchIsAwake == 0) {
 		//input_id = (uint8_t)(point_data[1] >> 3);
 		nvt_ts_wakeup_gesture_report(input_id, point_data);
-		nvt_irq_enable(true);
 		mutex_unlock(&ts->lock);
 		return IRQ_HANDLED;
 	}
 #endif
 
+	finger_cnt = 0;
+
 	for (i = 0; i < ts->max_touch_num; i++) {
 		position = 1 + 6 * i;
-		input_id = (uint8_t) (point_data[position] >> 3);
-
+		input_id = (uint8_t)(point_data[position + 0] >> 3);
 		if ((input_id == 0) || (input_id > ts->max_touch_num))
 			continue;
 
-		if (likely(((point_data[position] & 0x07) == 0x01) || ((point_data[position] & 0x07) == 0x02))) {	//finger down (enter & moving)
+		if (((point_data[position] & 0x07) == 0x01) || ((point_data[position] & 0x07) == 0x02)) {	//finger down (enter & moving)
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 			/* update interrupt timer */
 			irq_timer = jiffies;
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
-			input_x = (uint32_t) (point_data[position + 1] << 4) + (uint32_t) (point_data[position + 3] >> 4);
-			input_y = (uint32_t) (point_data[position + 2] << 4) + (uint32_t) (point_data[position + 3] & 0x0F);
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+			input_x = (uint32_t)(point_data[position + 1] << 4) + (uint32_t) (point_data[position + 3] >> 4);
+			input_y = (uint32_t)(point_data[position + 2] << 4) + (uint32_t) (point_data[position + 3] & 0x0F);
+			if ((input_x < 0) || (input_y < 0))
+				continue;
+			if ((input_x > ts->abs_x_max) || (input_y > ts->abs_y_max))
+				continue;
+			input_w = (uint32_t)(point_data[position + 4]);
+			if (input_w == 0)
+				input_w = 1;
+			if (i < 2) {
+				input_p = (uint32_t)(point_data[position + 5]) + (uint32_t)(point_data[i + 63] << 8);
+				if (input_p > TOUCH_FORCE_NUM)
+					input_p = TOUCH_FORCE_NUM;
+			} else {
+				input_p = (uint32_t)(point_data[position + 5]);
+			}
+			if (input_p == 0)
+				input_p = 1;
 
 #if MT_PROTOCOL_B
 			press_id[input_id - 1] = 1;
@@ -1395,9 +1603,12 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 
 			input_report_abs(ts->input_dev, ABS_MT_POSITION_X, input_x);
 			input_report_abs(ts->input_dev, ABS_MT_POSITION_Y, input_y);
-			input_report_abs(ts->input_dev, ABS_MT_PRESSURE, TOUCH_FORCE_NUM);
-
-#if !(MT_PROTOCOL_B) /* MT_PROTOCOL_B */
+			input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, input_w);
+#if NVT_REPORT_PRESSURE_EN
+			input_report_abs(ts->input_dev, ABS_MT_PRESSURE, input_p);
+#endif
+#if MT_PROTOCOL_B
+#else /* MT_PROTOCOL_B */
 			input_mt_sync(ts->input_dev);
 #endif /* MT_PROTOCOL_B */
 
@@ -1407,9 +1618,12 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 
 #if MT_PROTOCOL_B
 	for (i = 0; i < ts->max_touch_num; i++) {
-		if (likely(press_id[i] != 1)) {
+		if (press_id[i] != 1) {
 			input_mt_slot(ts->input_dev, i);
+			input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);
+#if NVT_REPORT_PRESSURE_EN
 			input_report_abs(ts->input_dev, ABS_MT_PRESSURE, 0);
+#endif
 			input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, false);
 		}
 	}
@@ -1427,7 +1641,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 		/* update interrupt timer */
 		irq_timer = jiffies;
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 		for (i = 0; i < ts->max_button_num; i++) {
 			input_report_key(ts->input_dev, touch_key_array[i], ((point_data[62] >> i) & 0x01));
 		}
@@ -1511,7 +1725,7 @@ static int8_t nvt_ts_check_chip_ver_trim(uint32_t chip_ver_trim_addr)
 			}
 		}
 
-		usleep_range(10000, 11000);
+		msleep(10);
 	}
 
 out:
@@ -1844,6 +2058,11 @@ int tp_compare_ic(void)
 		MP_UPDATE_FIRMWARE_NAME = "nt36672c_tr_02_ts_mp.bin";
 		NVT_LOG("match TP_02");
 		return 0;
+	} else if (strstr(saved_command_line, "dsi_panel_K19_43_02_0b2_vdo")) {
+		BOOT_UPDATE_FIRMWARE_NAME = "nt36672c_tr_02_kn_ts_fw.bin";
+		MP_UPDATE_FIRMWARE_NAME = "nt36672c_tr_02_kn_ts_mp.bin";
+		NVT_LOG("match TP_04");
+		return 0;
 	} else {
 		NVT_ERR("failed to compare firmware\n");
 		return -1;
@@ -1865,7 +2084,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 #endif
 	NVT_LOG("start\n");
 
-	ts = kzalloc(sizeof(struct nvt_ts_data), GFP_KERNEL);
+	ts = kmalloc(sizeof(struct nvt_ts_data), GFP_KERNEL);
 	if (ts == NULL) {
 		NVT_ERR("failed to allocated memory for nvt ts data\n");
 		return -ENOMEM;
@@ -1957,7 +2176,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 #endif
 
 	// need 10ms delay after POR(power on reset)
-	usleep_range(10000, 11000);
+	msleep(50);
 
 	//---check chip version trim---
 	ret = nvt_ts_check_chip_ver_trim(CHIP_VER_TRIM_ADDR);
@@ -1999,9 +2218,9 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 #if MT_PROTOCOL_B
 	input_mt_init_slots(ts->input_dev, ts->max_touch_num, 0);
 #endif
-
+#if NVT_REPORT_PRESSURE_EN
 	input_set_abs_params(ts->input_dev, ABS_MT_PRESSURE, 0, TOUCH_FORCE_NUM, 0, 0);    //pressure = TOUCH_FORCE_NUM
-
+#endif
 #if TOUCH_MAX_FINGER_NUM > 1
 	input_set_abs_params(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);    //area = 255
 
@@ -2021,7 +2240,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 #endif
 
 #if WAKEUP_GESTURE
-	for (retry = 0; retry < ARRAY_SIZE(gesture_key_array); retry++) {
+	for (retry = 0; retry < (sizeof(gesture_key_array) / sizeof(gesture_key_array[0])); retry++) {
 		input_set_capability(ts->input_dev, EV_KEY, gesture_key_array[retry]);
 	}
 	ts->input_dev->event = nvt_gesture_switch;
@@ -2077,6 +2296,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	queue_delayed_work(nvt_fwu_wq, &ts->nvt_fwu_work, msecs_to_jiffies(14000));
 #endif
 
+	NVT_LOG("NVT_TOUCH_ESD_PROTECT is %d\n", NVT_TOUCH_ESD_PROTECT);
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	INIT_DELAYED_WORK(&nvt_esd_check_work, nvt_esd_check_func);
 	nvt_esd_check_wq = alloc_workqueue("nvt_esd_check_wq", WQ_MEM_RECLAIM, 1);
@@ -2087,7 +2307,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	}
 	queue_delayed_work(nvt_esd_check_wq, &nvt_esd_check_work,
 			msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	//---set device node---
 #if NVT_TOUCH_PROC
@@ -2386,7 +2606,7 @@ static void nvt_ts_shutdown(struct spi_device *client)
 		destroy_workqueue(nvt_esd_check_wq);
 		nvt_esd_check_wq = NULL;
 	}
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 #if BOOT_UPDATE_FIRMWARE
 	if (nvt_fwu_wq) {
@@ -2420,6 +2640,7 @@ static int32_t nvt_ts_suspend(struct device *dev)
 		return 0;
 	}
 	#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+	nvt_set_pocket_palm_switch(0);
 	if (ts->palm_sensor_switch) {
 		NVT_LOG("%s: palm sensor on status, switch to off\n", __func__);
 		update_palm_sensor_value(0);
@@ -2438,7 +2659,7 @@ static int32_t nvt_ts_suspend(struct device *dev)
 	NVT_LOG("cancel delayed work sync\n");
 	cancel_delayed_work_sync(&nvt_esd_check_work);
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	mutex_lock(&ts->lock);
 
@@ -2474,7 +2695,9 @@ static int32_t nvt_ts_suspend(struct device *dev)
 	for (i = 0; i < ts->max_touch_num; i++) {
 		input_mt_slot(ts->input_dev, i);
 		input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);
+#if NVT_REPORT_PRESSURE_EN
 		input_report_abs(ts->input_dev, ABS_MT_PRESSURE, 0);
+#endif
 		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, 0);
 	}
 #endif
@@ -2490,6 +2713,92 @@ static int32_t nvt_ts_suspend(struct device *dev)
 
 	return 0;
 }
+
+int32_t nvt_ts_tp_suspend(void)
+{
+	uint8_t buf[4] = {0};
+#if MT_PROTOCOL_B
+	uint32_t i = 0;
+#endif
+
+	if (!bTouchIsAwake) {
+		NVT_LOG("Touch is already suspend\n");
+		return 0;
+	}
+	#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+	if (ts->palm_sensor_switch) {
+		NVT_LOG("%s: palm sensor on status, switch to off\n", __func__);
+		update_palm_sensor_value(0);
+		//nvt_palm_sensor_cmd(0);
+		ts->palm_sensor_switch = false;
+		}
+	#endif
+#if WAKEUP_GESTURE
+	if (nvt_gesture_flag == false)
+		nvt_irq_enable(false);
+#else
+	nvt_irq_enable(false);
+#endif
+
+#ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
+	NVT_LOG("cancel delayed work sync\n");
+	cancel_delayed_work_sync(&nvt_esd_check_work);
+	nvt_esd_check_enable(false);
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+
+	mutex_lock(&ts->lock);
+
+	NVT_LOG("start\n");
+
+	bTouchIsAwake = 0;
+
+#if WAKEUP_GESTURE
+	//---write command to enter "wakeup gesture mode"---
+	if (nvt_gesture_flag == true) {
+		buf[0] = EVENT_MAP_HOST_CMD;
+		buf[1] = 0x13;
+		CTP_SPI_WRITE(ts->client, buf, 2);
+		enable_irq_wake(ts->client->irq);
+		NVT_LOG("Enabled touch wakeup gesture\n");
+	} else {
+		buf[0] = EVENT_MAP_HOST_CMD;
+		buf[1] = 0x11;
+		CTP_SPI_WRITE(ts->client, buf, 2);
+	}
+
+#else // WAKEUP_GESTURE
+	//---write command to enter "deep sleep mode"---
+	buf[0] = EVENT_MAP_HOST_CMD;
+	buf[1] = 0x11;
+	CTP_SPI_WRITE(ts->client, buf, 2);
+#endif // WAKEUP_GESTURE
+
+	mutex_unlock(&ts->lock);
+
+	/* release all touches */
+#if MT_PROTOCOL_B
+	for (i = 0; i < ts->max_touch_num; i++) {
+		input_mt_slot(ts->input_dev, i);
+		input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);
+#if NVT_REPORT_PRESSURE_EN
+		input_report_abs(ts->input_dev, ABS_MT_PRESSURE, 0);
+#endif
+		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, 0);
+	}
+#endif
+	input_report_key(ts->input_dev, BTN_TOUCH, 0);
+#if !MT_PROTOCOL_B
+	input_mt_sync(ts->input_dev);
+#endif
+	input_sync(ts->input_dev);
+
+	msleep(50);
+
+	NVT_LOG("end\n");
+
+	return 0;
+}
+EXPORT_SYMBOL(nvt_ts_tp_suspend);
 
 /*******************************************************
 Description:
@@ -2530,12 +2839,20 @@ static int32_t nvt_ts_resume(struct device *dev)
 	nvt_esd_check_enable(false);
 	queue_delayed_work(nvt_esd_check_wq, &nvt_esd_check_work,
 			msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	bTouchIsAwake = 1;
+	if (tp_charger_status == true) {
+		nvt_set_charger_switch(1);
+		NVT_ERR("charger_switch = 1\n");
+	} else {
+		nvt_set_charger_switch(0);
+		NVT_ERR("charger_switch = 0\n");
+	}
 
 	mutex_unlock(&ts->lock);
 	#ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+	nvt_set_pocket_palm_switch(1);
 	if (ts->palm_sensor_switch) {
 		NVT_LOG("%s: palm sensor on status, switch to off\n", __func__);
 		update_palm_sensor_value(0);
@@ -2552,6 +2869,11 @@ int32_t nvt_ts_tp_resume(void)
 {
 	if (bTouchIsAwake) {
 		NVT_LOG("Touch is already resume\n");
+#if NVT_TOUCH_WDT_RECOVERY
+		mutex_lock(&ts->lock);
+		nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
+		mutex_unlock(&ts->lock);
+#endif /* #if NVT_TOUCH_WDT_RECOVERY */
 		return 0;
 	}
 
@@ -2576,9 +2898,16 @@ int32_t nvt_ts_tp_resume(void)
 	nvt_esd_check_enable(false);
 	queue_delayed_work(nvt_esd_check_wq, &nvt_esd_check_work,
 			msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	bTouchIsAwake = 1;
+	if (tp_charger_status == true) {
+		nvt_set_charger_switch(1);
+		NVT_ERR("charger_switch = 1\n");
+	} else {
+		nvt_set_charger_switch(0);
+		NVT_ERR("charger_switch = 0\n");
+	}
 
 	mutex_unlock(&ts->lock);
 #ifdef CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE
@@ -2694,11 +3023,29 @@ static struct spi_driver nvt_spi_driver = {
 	.id_table	= nvt_ts_id,
 	.driver = {
 		.name	= NVT_SPI_NAME,
+		.owner	= THIS_MODULE,
 #ifdef CONFIG_OF
 		.of_match_table = nvt_match_table,
 #endif
 	},
 };
+
+/*use lcm name for tp detect*/
+int  is_ft_lcm;
+int __init is_lcm_detect(char *str)
+{
+	if (!(strcmp(str, "dsi_panel_K19_36_02_0d_vdo"))) {
+		is_ft_lcm = 1;
+	NVT_LOG("Func:%s is_ft 1:%d", __func__, is_ft_lcm);
+	} else {
+		is_ft_lcm = 0;
+	NVT_LOG("Func:%s is_ft 0:%d", __func__, is_ft_lcm);
+	}
+	NVT_LOG("Func:%s is_lcm_detect:%s", __func__, str);
+	return 0;
+}
+ __setup("LCM_name=", is_lcm_detect);
+
 
 /*BSP.Tp - 2020.11.05 -add NVT_LOCKDOWN - start*/
 int __init is_lockdown_info_detect(char *str)
@@ -2721,7 +3068,11 @@ static int32_t __init nvt_driver_init(void)
 	int32_t ret = 0;
 
 	NVT_LOG("start\n");
-
+	NVT_LOG("%s result  is_ft:%d", __func__, is_ft_lcm);
+	if (1 == is_ft_lcm) {
+		NVT_LOG("is_ft = %d", is_ft_lcm);
+		return -1;
+	}
 	//---add spi driver---
 	ret = spi_register_driver(&nvt_spi_driver);
 	if (ret) {

@@ -1,6 +1,5 @@
 /*
  * Copyright (C) 2010 - 2018 Novatek, Inc.
- * Copyright (C) 2021 XiaoMi, Inc.
  *
  * $Revision: 52752 $
  * $Date: 2019-11-06 18:05:46 +0800 (周三, 06 11月 2019) $
@@ -196,7 +195,7 @@ static ssize_t nvt_max_power_switch_proc_read(struct file *filp, char __user *bu
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_max_power_switch(&max_power_switch);
 
@@ -262,7 +261,7 @@ static ssize_t nvt_max_power_switch_proc_write(struct file *filp, const char __u
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_max_power_switch(max_power_switch);
 
@@ -551,7 +550,7 @@ static ssize_t nvt_er_range_switch_proc_read(struct file *filp, char __user *buf
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_er_range_switch(&er_range_switch);
 
@@ -616,7 +615,7 @@ static ssize_t nvt_er_range_switch_proc_write(struct file *filp, const char __us
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_er_range_switch(er_range_switch);
 
@@ -739,7 +738,7 @@ static ssize_t nvt_edge_reject_switch_proc_read(struct file *filp, char __user *
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_edge_reject_switch(&edge_reject_switch);
 
@@ -805,7 +804,7 @@ static ssize_t nvt_edge_reject_switch_proc_write(struct file *filp, const char _
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_edge_reject_switch(edge_reject_switch);
 
@@ -1029,7 +1028,7 @@ static int32_t nvt_fw_version_open(struct inode *inode, struct file *file)
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	if (nvt_get_fw_info()) {
 		mutex_unlock(&ts->lock);
@@ -1149,7 +1148,7 @@ static ssize_t nvt_pf_switch_proc_read(struct file *filp, char __user *buf, size
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_pf_switch(&pf_switch);
 
@@ -1215,7 +1214,7 @@ static ssize_t nvt_pf_switch_proc_write(struct file *filp, const char __user *bu
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_pf_switch(pf_switch);
 
@@ -1333,7 +1332,7 @@ static ssize_t nvt_sensitivity_switch_proc_read(struct file *filp, char __user *
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_sensitivity_switch(&sensitivity_switch);
 
@@ -1399,7 +1398,7 @@ static ssize_t nvt_sensitivity_switch_proc_write(struct file *filp, const char _
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_sensitivity_switch(sensitivity_switch);
 
@@ -1437,7 +1436,7 @@ static int32_t nvt_baseline_open(struct inode *inode, struct file *file)
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	if (nvt_clear_fw_status()) {
 		mutex_unlock(&ts->lock);
@@ -1492,7 +1491,7 @@ static int32_t nvt_raw_open(struct inode *inode, struct file *file)
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	if (nvt_clear_fw_status()) {
 		mutex_unlock(&ts->lock);
@@ -1550,7 +1549,7 @@ static int32_t nvt_diff_open(struct inode *inode, struct file *file)
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	if (nvt_clear_fw_status()) {
 		mutex_unlock(&ts->lock);
@@ -1749,7 +1748,7 @@ static ssize_t nvt_charger_switch_proc_read(struct file *filp, char __user *buf,
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_charger_switch(&charger_switch);
 
@@ -1813,7 +1812,7 @@ static ssize_t nvt_charger_switch_proc_write(struct file *filp, const char __use
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_charger_switch(charger_switch);
 
@@ -1847,7 +1846,9 @@ static int32_t c_tp_info_show(struct seq_file *m, void *v)
 		seq_printf(m, "[Vendor]Tianma, [TP-IC]:nt36672D,[FW]0x%x,PID=%04X\n", ts->fw_ver, ts->nvt_pid);
 	} else if (strstr(saved_command_line, "dsi_panel_K19_43_02_0b_vdo")) {
 		seq_printf(m, "[Vendor]Truly, [TP-IC]:nt36672C,[FW]0x%x,PID=%04X\n", ts->fw_ver, ts->nvt_pid);
-    }
+	} else if (strstr(saved_command_line, "dsi_panel_K19_43_02_0b2_vdo")) {
+		seq_printf(m, "[Vendor]Truly(KN), [TP-IC]:nt36672C,[FW]0x%x,PID=%04X\n", ts->fw_ver, ts->nvt_pid);
+	}
 	return 0;
 }
 
@@ -1876,7 +1877,7 @@ static int32_t nvt_tp_info_open(struct inode *inode, struct file *file)
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	if (nvt_get_fw_info()) {
 		mutex_unlock(&ts->lock);
@@ -1998,7 +1999,7 @@ static ssize_t nvt_pocket_palm_switch_proc_read(struct file *filp, char __user *
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_get_pocket_palm_switch(&pocket_palm_switch);
 
@@ -2062,7 +2063,7 @@ static ssize_t nvt_pocket_palm_switch_proc_write(struct file *filp, const char _
 
 #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT
 	nvt_esd_check_enable(false);
-#endif /* ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
+#endif /* #ifdef CONFIG_TOUCHSCREEN_NT36672C_ESD_PROTECT */
 
 	nvt_set_pocket_palm_switch(pocket_palm_switch);
 
